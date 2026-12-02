@@ -12,6 +12,7 @@
 .modal-actions button.discard{background:#3d568b;color:#f2ecf8;border-color:#3d568b}
 .modal-actions button.cancel{background:#483854;color:#c9b5d9;border-color:#483854}
 .modal-actions button:focus{outline:3px solid #ffda8e;outline-offset:3px}
+</style>
 <main><small>GHOSTLIGHT / STAGE MANAGER’S REHEARSAL DESK</small><h1>Ghostlight</h1><p class="muted">HOUSE SHOW · The Last House Light</p><div class="stage" id="stage"><span id="lighting"></span></div>
 <div class="cards" aria-live="polite" aria-atomic="true"><article><small>ON STAGE</small><h2 id="current"></h2><p id="note"></p></article><article><small>STANDING BY</small><h2 id="next"></h2><p id="nextNote"></p></article></div>
 <div class="row"><button id="go" class="go" aria-keyshortcuts="G">GO · G</button><button id="back" aria-keyshortcuts="B">Back · B</button><button id="reset">Reset</button><button id="keys" aria-pressed="true">Shortcuts on</button><button id="sound" aria-pressed="false">Sound off</button></div>
@@ -44,6 +45,7 @@ function stop(){if(voice){voice.stop();voice=null;}}
 function move(to,play=false){if(to<-1||to>=cues.length)return;stop();i=to;render();const hz=cues[i]?.tone;if(play&&armed&&hz&&audio?.state==='running'){const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.frequency.value=hz;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.065,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.52);o.connect(g).connect(audio.destination);o.onended=()=>{if(voice===o)voice=null;o.disconnect();g.disconnect();};o.start();o.stop(t+.53);voice=o;}}
 // Safe navigation functions
 function safeMove(to,play=false){
+  if(to<-1||to>=cues.length)return;
   if(dirty){
     showModal(move,to,play);
   }else{
@@ -61,15 +63,18 @@ function safeReset(){
 
 get('go').onclick=()=>safeMove(i+1,true);
 get('back').onclick=()=>safeMove(i-1);
-get('reset').onclick=()=>safeReset;
+get('reset').onclick=safeReset;
 get('sound').onclick=async()=>{const button=get('sound');button.disabled=true;try{if(armed){armed=false;stop();}else{audio??=new AudioContext();await audio.resume();armed=audio.state==='running';}}catch{status('Audio unavailable on this device.');}finally{button.textContent=armed?'Sound on':'Sound off';button.setAttribute('aria-pressed',armed);button.disabled=false;}};
-let shortcuts=true;
+let shortcuts=true,previousFocus=null;
+get('unsavedModal').addEventListener('keydown',e=>{if(e.key==='Tab'){const buttons=[get('modalSave'),get('modalDiscard'),get('modalCancel')];const n=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(n+(e.shiftKey?2:1))%3].focus();}});
 
 // Modal functions
 function showModal(action,to,play=false){
   pendingAction=action;
   pendingTo=to;
   pendingPlay=play;
+  previousFocus=document.activeElement;
+  document.querySelector('main').inert=true;
   const modal=get('unsavedModal');
   modal.removeAttribute('hidden');
   modal.classList.add('show');
@@ -80,6 +85,8 @@ function hideModal(){
   const modal=get('unsavedModal');
   modal.classList.remove('show');
   modal.setAttribute('hidden','');
+  document.querySelector('main').inert=false;
+  previousFocus?.focus();
   pendingAction=null;
   pendingTo=null;
   pendingPlay=false;
@@ -91,8 +98,9 @@ function saveAndContinue(){
   cues[i]={...cues[i],label,note:get('notes').value};
   dirty=false;
   status(persist());
+  const action=pendingAction,to=pendingTo,play=pendingPlay;
   hideModal();
-  if(pendingAction) pendingAction(pendingTo,pendingPlay);
+  if(action) action(to,play);
 }
 
 function discardAndContinue(){
@@ -100,8 +108,9 @@ function discardAndContinue(){
   get('label').value=originalLabel;
   get('notes').value=originalNote;
   dirty=false;
+  const action=pendingAction,to=pendingTo,play=pendingPlay;
   hideModal();
-  if(pendingAction) pendingAction(pendingTo,pendingPlay);
+  if(action) action(to,play);
 }
 
 function cancelNavigation(){
@@ -122,7 +131,7 @@ document.addEventListener('keydown',e=>{
 });
 get('keys').onclick=()=>{shortcuts=!shortcuts;get('keys').textContent=shortcuts?'Shortcuts on':'Shortcuts off';get('keys').setAttribute('aria-pressed',shortcuts);for(const [id,k,name] of [['go','G','GO'],['back','B','Back']]){const b=get(id);b.textContent=shortcuts?`${name} · ${k}`:name;if(shortcuts)b.setAttribute('aria-keyshortcuts',k);else b.removeAttribute('aria-keyshortcuts');}};
 document.addEventListener('keydown',e=>{
-  if(!shortcuts||e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(!get('unsavedModal').hasAttribute('hidden')||!shortcuts||e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
   if(e.key.toLowerCase()==='g'){
     e.preventDefault();
     safeMove(i+1,true);
