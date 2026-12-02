@@ -1,9 +1,33 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ghostlight — Rehearsal Desk</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#100e16;color:#f2ecf8;font:16px system-ui}main{max-width:960px;margin:auto;padding:clamp(18px,5vw,56px)}h1{font:clamp(48px,9vw,96px) Georgia;margin:12px 0}h2{margin:.25em 0}small,.muted{color:#c9b5d9;letter-spacing:.08em}.stage{min-height:200px;display:grid;place-items:end start;padding:24px;background:radial-gradient(ellipse at 50% 90%,var(--light),#17101f 68%);border:1px solid #694f80;border-radius:12px}.stage span{background:#15111c;padding:8px 12px;border-radius:6px}.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}article,details{background:#21192b;border:1px solid #483854;border-radius:12px;padding:18px}button,input,textarea{font:inherit;border:1px solid #8d71a4;border-radius:6px;padding:9px;background:#241a31;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button.go{background:#dfc3fa;color:#21132e;font-weight:bold;min-width:100px}:focus-visible{outline:3px solid #ffda8e;outline-offset:3px}label{display:block;margin:12px 0}input:not([type=file]),textarea{display:block;width:100%}summary{cursor:pointer}</style>
+<style>*{box-sizing:border-box}body{margin:0;background:#100e16;color:#f2ecf8;font:16px system-ui}main{max-width:960px;margin:auto;padding:clamp(18px,5vw,56px)}h1{font:clamp(48px,9vw,96px) Georgia;margin:12px 0}h2{margin:.25em 0}small,.muted{color:#c9b5d9;letter-spacing:.08em}.stage{min-height:200px;display:grid;place-items:end start;padding:24px;background:radial-gradient(ellipse at 50% 90%,var(--light),#17101f 68%);border:1px solid #694f80;border-radius:12px}.stage span{background:#15111c;padding:8px 12px;border-radius:6px}.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}article,details{background:#21192b;border:1px solid #483854;border-radius:12px;padding:18px}button,input,textarea{font:inherit;border:1px solid #8d71a4;border-radius:6px;padding:9px;background:#241a31;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button.go{background:#dfc3fa;color:#21132e;font-weight:bold;min-width:100px}:focus-visible{outline:3px solid #ffda8e;outline-offset:3px}label{display:block;margin:12px 0}input:not([type=file]),textarea{display:block;width:100%}summary{cursor:pointer}
+/* Modal styles */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,14,22,0.92);display:grid;place-items:center;z-index:1000;padding:20px;opacity:0;visibility:hidden;transition:opacity 0.2s, visibility 0.2s;backdrop-filter:blur(3px)}
+.modal-overlay.show{opacity:1;visibility:visible}
+.modal-dialog{background:#21192b;border:1px solid #694f80;border-radius:12px;padding:28px;max-width:400px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,0.5)}
+.modal-dialog h3{margin:0 0 16px;font-size:20px;color:#f2ecf8}
+.modal-dialog p{margin:0 0 24px;color:#c9b5d9;line-height:1.5}
+.modal-actions{display:flex;flex-direction:column;gap:12px}
+.modal-actions button{width:100%;font-weight:500;padding:12px}
+.modal-actions button.save{background:#8d71a4;color:#f2ecf8;border-color:#8d71a4}
+.modal-actions button.discard{background:#3d568b;color:#f2ecf8;border-color:#3d568b}
+.modal-actions button.cancel{background:#483854;color:#c9b5d9;border-color:#483854}
+.modal-actions button:focus{outline:3px solid #ffda8e;outline-offset:3px}
 <main><small>GHOSTLIGHT / STAGE MANAGER’S REHEARSAL DESK</small><h1>Ghostlight</h1><p class="muted">HOUSE SHOW · The Last House Light</p><div class="stage" id="stage"><span id="lighting"></span></div>
 <div class="cards" aria-live="polite" aria-atomic="true"><article><small>ON STAGE</small><h2 id="current"></h2><p id="note"></p></article><article><small>STANDING BY</small><h2 id="next"></h2><p id="nextNote"></p></article></div>
 <div class="row"><button id="go" class="go" aria-keyshortcuts="G">GO · G</button><button id="back" aria-keyshortcuts="B">Back · B</button><button id="reset">Reset</button><button id="keys" aria-pressed="true">Shortcuts on</button><button id="sound" aria-pressed="false">Sound off</button></div>
 <details id="edit"><summary>Edit current cue</summary><label>Cue label<input id="label" maxlength="80" required></label><label>Call note<textarea id="notes" maxlength="400"></textarea></label><button id="save">Save cue</button></details><div class="row"><button id="export">Export cue sheet</button><button id="import">Import cue sheet</button><input id="file" type="file" accept=".json,application/json" hidden></div><p id="status" role="status"></p></main>
+<!-- Unsaved Changes Modal -->
+<div id="unsavedModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalDesc" hidden>
+  <div class="modal-dialog">
+    <h3 id="modalTitle">Unsaved Changes</h3>
+    <p id="modalDesc">You have unsaved changes to the current cue. What would you like to do?</p>
+    <div class="modal-actions">
+      <button id="modalSave" class="save" autofocus>Save & continue</button>
+      <button id="modalDiscard" class="discard">Discard & continue</button>
+      <button id="modalCancel" class="cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 <script>
 const get=id=>document.getElementById(id);
 const looks={house:['House lights · warm amber','#92603e'],blue:['Stage wash · midnight blue','#3d568b'],violet:['Doorway special · pale violet','#815aa1'],dark:['Blackout · no stage light','#17101f']};
@@ -11,18 +35,122 @@ const demo=[{label:'House to half',note:'On “Did you lock the door?”',look:'
 const key='ghostlight-cues-v1';
 function validate(data){if(!data||data.version!==1||!Array.isArray(data.cues)||!data.cues.length||data.cues.length>100)throw Error('Expected 1–100 cues in a version 1 sheet.');return data.cues.map(c=>{if(!c||typeof c.label!=='string'||!c.label.trim()||c.label.length>80||typeof c.note!=='string'||c.note.length>400||!Object.hasOwn(looks,c.look)||!Number.isFinite(c.tone)||(c.tone!==0&&(c.tone<80||c.tone>1000)))throw Error('Invalid cue label, note, lighting or tone.');return {label:c.label.trim(),note:c.note,look:c.look,tone:c.tone};});}
 let cues=demo.map(c=>({...c})),i=-1,audio,armed=false,voice;
+let dirty=false,originalLabel='',originalNote='',pendingAction=null,pendingTo=null,pendingPlay=false;
 try{const raw=localStorage.getItem(key);if(raw)cues=validate(JSON.parse(raw));}catch{}
 function status(s){get('status').textContent=s;}
 function persist(){try{localStorage.setItem(key,JSON.stringify({version:1,cues}));return 'Saved in this browser.';}catch{return 'Updated for this session. Export to keep a copy.';}}
-function render(){const c=cues[i],n=cues[i+1],look=looks[c?.look||'dark'];get('stage').style.setProperty('--light',look[1]);get('lighting').textContent=look[0];get('current').textContent=c?`${i+1}. ${c.label}`:'Preset';get('note').textContent=c?.note||'';get('next').textContent=n?`${i+2}. ${n.label}`:'End of show';get('nextNote').textContent=n?.note||'';get('go').disabled=!n;get('back').disabled=i<0;get('edit').hidden=!c;get('label').value=c?.label||'';get('notes').value=c?.note||'';}
+function render(){const c=cues[i],n=cues[i+1],look=looks[c?.look||'dark'];get('stage').style.setProperty('--light',look[1]);get('lighting').textContent=look[0];get('current').textContent=c?`${i+1}. ${c.label}`:'Preset';get('note').textContent=c?.note||'';get('next').textContent=n?`${i+2}. ${n.label}`:'End of show';get('nextNote').textContent=n?.note||'';get('go').disabled=!n;get('back').disabled=i<0;get('edit').hidden=!c;if(c){get('label').value=c.label||'';get('notes').value=c.note||'';originalLabel=c.label;originalNote=c.note;dirty=false;}else{get('label').value='';get('notes').value='';originalLabel='';originalNote='';dirty=false;}}
 function stop(){if(voice){voice.stop();voice=null;}}
 function move(to,play=false){if(to<-1||to>=cues.length)return;stop();i=to;render();const hz=cues[i]?.tone;if(play&&armed&&hz&&audio?.state==='running'){const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.frequency.value=hz;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.065,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.52);o.connect(g).connect(audio.destination);o.onended=()=>{if(voice===o)voice=null;o.disconnect();g.disconnect();};o.start();o.stop(t+.53);voice=o;}}
-get('go').onclick=()=>move(i+1,true);get('back').onclick=()=>move(i-1);get('reset').onclick=()=>move(-1);
+// Safe navigation functions
+function safeMove(to,play=false){
+  if(dirty){
+    showModal(move,to,play);
+  }else{
+    move(to,play);
+  }
+}
+
+function safeReset(){
+  if(dirty){
+    showModal(move,-1);
+  }else{
+    move(-1);
+  }
+}
+
+get('go').onclick=()=>safeMove(i+1,true);
+get('back').onclick=()=>safeMove(i-1);
+get('reset').onclick=()=>safeReset;
 get('sound').onclick=async()=>{const button=get('sound');button.disabled=true;try{if(armed){armed=false;stop();}else{audio??=new AudioContext();await audio.resume();armed=audio.state==='running';}}catch{status('Audio unavailable on this device.');}finally{button.textContent=armed?'Sound on':'Sound off';button.setAttribute('aria-pressed',armed);button.disabled=false;}};
 let shortcuts=true;
+
+// Modal functions
+function showModal(action,to,play=false){
+  pendingAction=action;
+  pendingTo=to;
+  pendingPlay=play;
+  const modal=get('unsavedModal');
+  modal.removeAttribute('hidden');
+  modal.classList.add('show');
+  get('modalSave').focus();
+}
+
+function hideModal(){
+  const modal=get('unsavedModal');
+  modal.classList.remove('show');
+  modal.setAttribute('hidden','');
+  pendingAction=null;
+  pendingTo=null;
+  pendingPlay=false;
+}
+
+function saveAndContinue(){
+  const label=get('label').value.trim();
+  if(!label){status('Enter a cue label.');get('label').focus();hideModal();return;}
+  cues[i]={...cues[i],label,note:get('notes').value};
+  dirty=false;
+  status(persist());
+  hideModal();
+  if(pendingAction) pendingAction(pendingTo,pendingPlay);
+}
+
+function discardAndContinue(){
+  // Restore original values in inputs
+  get('label').value=originalLabel;
+  get('notes').value=originalNote;
+  dirty=false;
+  hideModal();
+  if(pendingAction) pendingAction(pendingTo,pendingPlay);
+}
+
+function cancelNavigation(){
+  hideModal();
+}
+
+// Modal event handlers
+get('modalSave').onclick=saveAndContinue;
+get('modalDiscard').onclick=discardAndContinue;
+get('modalCancel').onclick=cancelNavigation;
+
+// Handle Esc key to close modal
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!get('unsavedModal').hasAttribute('hidden')){
+    cancelNavigation();
+    e.preventDefault();
+  }
+});
 get('keys').onclick=()=>{shortcuts=!shortcuts;get('keys').textContent=shortcuts?'Shortcuts on':'Shortcuts off';get('keys').setAttribute('aria-pressed',shortcuts);for(const [id,k,name] of [['go','G','GO'],['back','B','Back']]){const b=get(id);b.textContent=shortcuts?`${name} · ${k}`:name;if(shortcuts)b.setAttribute('aria-keyshortcuts',k);else b.removeAttribute('aria-keyshortcuts');}};
-document.addEventListener('keydown',e=>{if(!shortcuts||e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;if(e.key.toLowerCase()==='g')get('go').click();if(e.key.toLowerCase()==='b')get('back').click();});
-get('save').onclick=()=>{const label=get('label').value.trim();if(!label){status('Enter a cue label.');get('label').focus();return;}cues[i]={...cues[i],label,note:get('notes').value};render();status(persist());};
+document.addEventListener('keydown',e=>{
+  if(!shortcuts||e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(e.key.toLowerCase()==='g'){
+    e.preventDefault();
+    safeMove(i+1,true);
+  }
+  if(e.key.toLowerCase()==='b'){
+    e.preventDefault();
+    safeMove(i-1);
+  }
+});
+// Input change listeners for dirty tracking
+get('label').addEventListener('input',()=>checkDirty());
+get('notes').addEventListener('input',()=>checkDirty());
+
+function checkDirty(){
+  if(i<0) return;
+  const currentLabel=get('label').value;
+  const currentNote=get('notes').value;
+  dirty=currentLabel!==originalLabel||currentNote!==originalNote;
+}
+
+get('save').onclick=()=>{
+  const label=get('label').value.trim();
+  if(!label){status('Enter a cue label.');get('label').focus();return;}
+  cues[i]={...cues[i],label,note:get('notes').value};
+  dirty=false;
+  render();
+  status(persist());
+};
 get('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,cues},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ghostlight-cues.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Cue sheet exported.');};
 get('import').onclick=()=>get('file').click();get('file').onchange=async()=>{const file=get('file').files[0];get('file').value='';if(!file)return;try{if(file.size>200000)throw Error('This file is larger than 200 KB.');const incoming=validate(JSON.parse(await file.text()));if(!confirm('Replace the active cue sheet? Export it first if you need a backup.'))return;cues=incoming;move(-1);status('Imported. '+persist());}catch(e){status('Import rejected. Current sheet unchanged. '+e.message);}};
 render();
